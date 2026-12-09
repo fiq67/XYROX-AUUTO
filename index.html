@@ -280,4 +280,44 @@ function render(){
   }
 }
 const busy={react:false,poll:false};
-async funct
+async function refreshFlags(){try{flags=await XA.getFlags()}catch(e){banner('Gagal membaca status ON/OFF: '+e.message)}render()}
+function show(id,r){const el=$(id);el.hidden=false;el.className='res '+(r.ok?'ok':'err');el.innerHTML=ic(r.ok?'check':'alert')+'<span>'+esc(r.msg)+'</span>'}
+async function run(f,btn,res,fn){
+  busy[f]=true;render();$(btn).innerHTML=ic('clock')+'Mengirim...';
+  let r;try{r=await fn()}catch(e){r={ok:false,msg:e.message}}
+  busy[f]=false;show(res,r);if(!r.ok)banner(r.msg);
+  $(btn).innerHTML=ic('send')+(f==='react'?'Kirim Reaction':'Kirim Vote');render();
+}
+$('#r-go').onclick=()=>run('react','#r-go','#res-react',()=>XA.doReact($('#r-link').value,$('#r-emo').value));
+$('#p-go').onclick=()=>run('poll','#p-go','#res-poll',()=>XA.doPoll($('#p-link').value,$('#p-num').value));
+// kode & admin
+$('#code-go').onclick=async()=>{
+  const r=await XA.redeem($('#code').value);
+  if(r.admin){$('#code').value='';$('#res-code').hidden=true;$('#admin').hidden=false;refreshFlags();loadList();$('#admin').scrollIntoView({behavior:'smooth'});return}
+  show('#res-code',r);if(r.ok)$('#code').value='';render();
+};
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#code-go').click()});
+$('#a-close').onclick=()=>{$('#admin').hidden=true};
+function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){copy(b.dataset.copy);b.innerHTML=ic('check')}});
+$('#a-make').onclick=async()=>{
+  const r=await XA.createCode({type:$('#a-type').value,reward:$('#a-rw').value,days:$('#a-dy').value});
+  const el=$('#res-admin');el.hidden=false;el.className='res '+(r.ok?'ok':'err');
+  el.innerHTML=r.ok?ic('check')+'<span>Kode dibuat: <b>'+esc(r.code)+'</b></span><button class="btn sm" data-copy="'+esc(r.code)+'" style="margin-left:auto">'+ic('copy')+'</button>':ic('alert')+'<span>'+esc(r.msg)+'</span>';
+  if(r.ok){loadList()}else banner(r.msg);
+};
+for(const f of['react','poll']){
+  $('#z-'+f).onclick=()=>{XA.resetLim(f);render()};
+}
+async function loadList(){
+  const el=$('#a-list');
+  try{
+    const c=await XA.dbList('codes'),a=Object.values(c).filter(x=>x&&x.name).sort((x,y)=>(y.exp||0)-(x.exp||0));
+    el.innerHTML=a.length?a.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><span class="chip">${esc(XA.F[x.type]||x.type)}</span><small>Hadiah +${+x.reward} · Pakai ${+x.used||0}/${x.max?+x.max:'∞'} · ${x.exp?'s/d '+new Date(x.exp).toLocaleDateString('id-ID'):'tanpa batas waktu'}</small></div><button class="btn sm" data-copy="${esc(x.name)}" aria-label="Salin">${ic('copy')}</button></div>`).join(''):'<small>Belum ada kode.</small>';
+  }catch(e){el.textContent='';banner('Gagal memuat daftar kode: '+e.message)}
+}
+$('#a-ref').onclick=loadList;
+render();refreshFlags();setInterval(render,1000);setInterval(refreshFlags,20000);
+</script>
+</body>
+</html>
